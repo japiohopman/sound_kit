@@ -1,0 +1,85 @@
+# Artificer Sound Management System
+
+Goal: A structured, professional audio pipeline for a High-Fantasy D&D Toolkit.
+
+## 📁 1. Hierarchical Directory Structure
+Audio assets are organized by functional category and sub-type to facilitate easy management and runtime filtering.
+
+```
+public/assets/sounds/
+├── ambience/           # Continuous looping backgrounds
+│   ├── tavern/
+│   ├── forest/
+│   └── dungeon/
+├── sfx/                # One-shot interactions
+│   ├── spells/
+│   ├── combat/
+│   └── items/
+├── weather/            # Specialized environmental loops
+│   ├── rain/
+│   ├── wind/
+│   └── thunder/
+├── system/             # Application UI sounds
+│   ├── ui/             # Clicks, hovers, menu sounds
+│   └── notifications/  # Success, warning, error stings
+└── voice/              # Character speech
+    ├── npc/
+    └── narrator/
+```
+
+## 🧠 2. Data Structure (audioIndex.json)
+The central registry uses a nested, metadata-rich structure.
+
+```json
+{
+  "sounds": {
+    "sys_ui_click_arcane": {
+      "file": "assets/sounds/system/ui/click_arcane.ogg",
+      "source_wav": "assets/sounds/system/ui/click_arcane.wav",
+      "type": "system",
+      "sub_category": "ui",
+      "layer": 7,
+      "volume": 0.6,
+      "loop": false,
+      "tags": ["arcane", "minimal", "button"],
+      "meta": {
+        "prompt": "mechanical click with a crystalline resonant tail, arcane aesthetic",
+        "generated_at": "2026-06-04"
+      }
+    }
+  }
+}
+```
+
+## 🎚️ 3. Audio Layers (Mixer)
+0  Master
+1  Music (Ambience/Theme)
+2  Environment (Weather)
+3  NPC Voice
+4  Player Voice
+5  UI Sounds (System)
+6  Combat SFX
+7  Magic SFX
+8  Movement SFX
+9  Utility SFX
+10 System Notifications
+
+## 🛠️ 4. Asset Pipeline (Workflow)
+1. **Synthesis:** Generate high-quality WAV via ElevenLabs in "The Forge".
+2. **Refining:** Trim and normalize in the "Audio Refining Studio".
+3. **Bake:** 
+   - Upload WAV to GitHub as the "Master" source.
+   - (Future) Automatically generate OGG version for low-latency web playback.
+4. **Registry:** Automatically add/update the entry in `audioIndex.json`.
+
+## 🎤 5. Context-Aware Synthesis (Gemini + ElevenLabs)
+The system uses dynamic configuration based on category:
+
+- **System/UI:** Prompts focus on aesthetics (Arcane, Mechanical, Ethereal) and interaction feedback (Success, Minimal).
+- **SFX:** Focus on materials (Stone, Steel), intensity, and distance.
+- **Ambient:** Focus on weather, time, region, and "mood" layers.
+
+## 🔊 6. OGG Vorbis vs WAV
+- **WAV:** Use for archival and master storage in the repository.
+- **OGG:** Use for runtime playback in the app. OGG offers excellent compression and low-latency seeking, ideal for UI sounds and long ambient loops.
+- **ElevenLabs:** Currently provides MP3/WAV. The server performs the conversion or the app uses high-quality MP3 as a fallback.

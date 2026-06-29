@@ -1,0 +1,1322 @@
+Getting started
+The fastest way to learn how to build apps which control the hue system is to use a simple API testing tool. This lets you directly input commands and send them to the lights. In this article we'll use Postman, but any HTTP client should work.
+Follow 3 Easy Steps
+Step 1
+
+First make sure your bridge is connected to your network and is functioning properly. Test that the official Philips Hue mobile app can control the lights on the same network.
+
+Step 2
+
+Then you need to discover the IP address of the bridge on your network. You can do this in a few ways.
+
+NOTE – When you are ready to make a production app, you need to discover the bridge automatically using Hue Bridge Discovery Guide.
+
+1. Go to the settings menu in the app. Go to Hue Bridges. Select your bridge. The ip address of the bridge will show.
+2. Use an mDNS discovery app to find Philips hue in your network.
+3. Use our discovery server by visiting https://discovery.meethue.com
+4. Log into your router and look Philips hue up in the DHCP table.
+
+Step 3
+
+Download, install, and open the Postman tool (or any other API testing tool to your liking) and disable ‘SSL certificate verification’ in File – Settings menu.
+
+NOTE – When you are ready to make a production app, you need to properly validate the certificate, see Using HTTPS.
+
+
+
+Using an API testing tool you can populate the components of an HTTPS request – the basis of all web traffic and of the hue API.
+
+1. URL: this is actually the local address of a specific resource (thing) inside the hue system. It could be device, light, room, scene or many more things. This is the object you’ll be interacting with in this command.
+
+2. Request method: here you have a choice of the 4 HTTPS methods the hue system uses.
+GET: this is the command to fetch all information about the addressed resource
+PUT: this is the command to modify an addressed resource
+POST: this is the command to create a new resource inside the addressed resource
+DELETE: this is the command to delete the addressed resource
+
+3. Request body: this is the part of the message which describes what you want to change and how. Here you enter, in JSON format, the resource name and value you’d like to change/add.
+
+4. Response code: This will indicate whether your request succeeded or failed.
+
+5. Response body: Here you’ll see the response to your command. Also in JSON format.
+
+So let’s get started…
+First let’s do a very simple request and get information about the devices in your hue system.
+
+Fill in the details below leaving the body empty and press the Send button.
+
+URL	https://<bridge ip address>/clip/v2/resource/device
+Method	GET
+Make sure you are on the same network as the bridge, and that you use the ip you obtained in step 2. Now you should see the response code 403 Forbidden:
+
+
+
+That’s because we did not yet provide a hue-application-key header for authorization.
+
+We need to use the randomly generated application key that the bridge creates for you. Fill in the info below and press the Send button.
+
+URL	https://<bridge ip address>/api
+Body	{"devicetype":"app_name#instance_name", "generateclientkey":true}
+Method	POST
+You should get back an error message letting you know that you have to press the link button.
+
+
+
+This is our security step so that only apps you want to control your lights can. By pressing the button we prove that the user has physical access to the bridge.
+
+Go and press the button on the bridge and then press the Send button again and you should get a success response like below.
+
+
+
+You’ve now created an authorized username, which we’ll use as the hue-application-key from now on.
+
+Retrieving device list
+In the Headers section you should add a header with name hue-application-key and value the username (sFlEGnMAFXO6RtZV17aViNUB95G2uXWw64texDzD in above example). From here on we will refer to this username as appkey. Now if you do the first GET request again you should get a 200 OK response code with a whole lot of information about what devices you have and what services they offer in the response body. This data is all in JSON format so can be easily processed by your applications.
+
+Address	https://<bridge ip address>/clip/v2/resource/device
+Method	GET
+Header	hue-application-key: <appkey>
+
+
+Congratulations you’ve just sent you first authorized CLIP command!
+
+Controlling a light
+Okay now that we have a hue-application-key with permission to use the system lets start having some fun.
+
+You should see that most Hue devices offer a light service. Each light service has its own URL, which you can construct using the “rtype” and “rid” of the service. Let’s get information about the light service with rid fc2daa74-0d44-4712-a373-e39a9c2b426d by filling that in the id part of the address below. In your case you need to take the rid of the light service reported by your device.
+
+Address	https://<bridge ip address>/clip/v2/resource/light/<id>
+Method	GET
+Header	hue-application-key: <appkey>
+In this response you can see all of the properties this light service has. The most interesting ones are the feature objects “on”, “dimming”, “color_temperature”, and “color”. These are the ones we’ll use to control the light.
+
+
+
+Let’s start with the “on” object. This is a very simple object with an on attribute that can have 2 values: true and false. So let’s try turning the light off.
+
+Address	https://<bridge ip address>/clip/v2/resource/light/<id>
+Method	PUT
+Header	hue-application-key: <appkey>
+Body	{"on":{"on":false}}
+Looking at the command you are sending we’re addressing the “on” object of the light service and telling it to modify the “on” value inside it to false (i.e. off). When you press the Send button the light should turn off.
+
+
+
+Change the value in the body to true and after pressing Send the light will turn on again.
+
+Now let’s do something a bit more fun and start changing some colors. Enter the command below.
+
+Address	https://<bridge ip address>/clip/v2/resource/light/<id>
+Method	PUT
+Header	hue-application-key: <appkey>
+Body	{"dimming":{"brightness":50.0},"color":{"xy":{"x":0.4605,"y":0.2255}}}
+Now we’re modifying a couple more attributes to set the brightness to 50% and the color to purple at the same time.
+
+
+
+The x and y values for color vary between 0 and 1. Try changing the values and keep pressing the Send button and see the color of your light changing. You can use this image to see what values correspond to which colors.
+
+
+
+There is also an eventing mechanism to automatically receive changes to resources but more on this later.
+
+Hue API V2
+The Hue API - referred to as CLIP API ('Connected Lighting Interface Protocol') - has moved to version 2, which is a breaking change over version 1. Version 2 is still a RESTful JSON HTTP API, but the structure has been redefined to make some improvements and allow for new use-cases. Both APIs will exist in parallel for some time to give developers time to upgrade, however any new features (such as dynamics, effects, gradient, events) are only available on V2, and in the long term the V1 API will eventually be removed. The V2 API was released for early access in bridge version 1948086000. Since bridge version 1955082050 the API is released in production, and is exclusively used by all Signify developed applications. The only missing features compared to API V1 are app registration and rule engine. For anything else we recommend to start using API V2 as soon as possible.
+Where to start
+The best place to start depends on whether you are an existing Hue developer with knowledge on the V1 API, or a completely new Hue developer.
+
+Existing developers: Carefully read the migration guide as it explains the differences between the V1 and V2 API, before checking out the complete API reference.
+New developers: Have a look at the getting started and core concepts, before exploring the complete API reference. Also don’t forget to make use of the tips and tricks in the application design guidance.
+Maturity state
+The V2 API has been released in production and is the recommended API to use for any application. Do take these notes into account:
+
+Missing features: the API still has two missing features: app registration, and programmable rule engine. For app registration, you should for now keeping using the V1 API as described in our getting started guide. We do not recommend new apps to use the V1 rule engine as it will not be available long term.
+Deprecated items: a few items that were used during our own internal development remain visible on the API even though they have since been replaced. Be careful to not use any properties that are marked as deprecated in the api reference.
+Free to publish
+Signify (the company behind Philips Hue) has a quite progressive policy with Hue which will remain unchanged for the V2 API. As you are free to create with our product, we think it should also be you who profits from your work. What you produce you own and are free to give away or sell. And, it’s up to you whether and on what terms you choose to commercialize your product. There’s a little catch – this also means that everything connected with use of your product is your responsibility. Signify will not accept liability if your product causes harm, for example. So use your powers for good!
+
+Furthermore, while we say “what is yours is yours”, on the flip side we also say, “what is ours is ours”. Here, we mean the software, trademarks documentation, and any other materials we provide to help you develop Hue apps.
+
+For example, you may refer to “Hue” and “Philips” in plain text but you aren’t allowed to use “Hue” or “Philips” branding in any logo or graphics. Also important to note is that the interface specifications “API” belong to Signify. Imagine you are working on an app and you come up with a brilliant idea for an improvement in the API or our materials. If you suggest any improvements to us and we adopt them, they become part of the platform used by everyone, and will belong to us.
+
+And a final note: as the interface between your apps and the Hue platform will evolve over time, we will do our level best to maintain backwards compatibility and will inform you with enough time, before we roll out updates. That’s why, to keep everyone up to date, we ask you to register your app/s in the whitelist and make it clear they are your creation.
+
+Core Concepts
+The hue system is built around the idea of everything in your system having a unique URL served by the bridge. Interacting with these URLs lets you modify them or find out their current state.
+Hue Web Addresses
+A hue resource web address for the V2 API will typically start with the following.
+
+https://<bridge IP address>/clip/v2
+This is the RESTful root and is how your app or controller talks to the Hue Bridge interface.
+
+Hue Application Key
+In most of the commands (the exceptions are creating a key and getting basic bridge information) you’ll include a hue-application-key in the header:
+
+GET /clip/v2 HTTP/2
+Host: <bridge IP address>:443
+hue-application-key: <appkey>
+This application key determines which resources you have access to. If you provide an application key that isn’t known to the bridge then most resources won’t be available to you. Using one that is authorized, as shown in the getting started section, will allow you to interact with pretty much everything interesting.
+
+Each new instance of an app should use a unique application key which you generate using the Create New User command.
+
+Resources
+There are many different kinds of resources to interact with. The top 3 most used ones are:
+
+/resource/device resource which contains all devices connected to the bridge (and the bridge itself)
+/resource/light resource which contains all light services
+/resource/room resource which contains all rooms
+
+The list of all resources is available in the API reference.
+
+You can query resources available in your bridge by doing a GET on its local URL. For example the following returns all devices in your bridge.
+
+Address	https://<bridge IP address>/clip/v2/resource/device
+Method	GET
+Header	hue-application-key: <appkey>
+Change a Resource
+The principle for changing a resource is to send a PUT request to the URL of that specific resource. The desired new value is attached to the request in the Message Body in JSON format.
+
+For example to change the name of a device we address the device resource by its id (/resource/device/<id>) and send the new name with the request in the message body.
+
+Address	https://<bridge IP address>/clip/v2/device/<id>
+Method	PUT
+Header	hue-application-key: <appkey>
+Body	{"metadata": {"name": "developer lamp"}}
+If you’re doing something that isn’t allowed, maybe setting a value out of range or typo in the resource name, then you’ll get a 4xx HTTP status code and an error message letting you know what’s wrong.
+
+Service references
+Each device in the Hue System typically offers a set of services. For example a light service, a connectivity service, or a motion sensing services. Each of these services have their own resource which will be referenced via the resource type rtype and resource id rid. This way you can link to those services to read or modify their state. For example, to address the light service of the example device below, the path would be /resource/light/c6b028c8-076e-4817-92b1-bcb0cbb78783
+
+{
+    "type": "device",
+    "id": "7b839dff-c2d2-4f90-9509-fea4b461b30d",
+    "metadata": {
+        "archetype": "sultan_bulb",
+        "name": "User given name"
+    },
+    "product_data": {
+        "manufacturer_name": "Signify Netherlands B.V.",
+        "model_id": "XXX001",
+        "product_name": "Fixed product name",
+        "software_version": "x.y.z"
+    },
+    "services": [
+        {
+            "rid": "c6b028c8-076e-4817-92b1-bcb0cbb78783",
+            "rtype": "light"
+        },
+        {
+            "rid": "6ec5432f-fb66-4b07-88de-bb0087a0e33d",
+            "rtype": "zigbee_connectivity"
+        }
+    ]
+}
+Controlling Light
+There are multiple light features that can be controlled with Hue. These features are in sub-objects of the light service. Let’s go through them and explain.
+
+The Easy Ones
+on – This is the easiest example. A light can be on or off. So setting this value to true turns a light on to its last setting {"on": {"on": true}}. Setting the value to false turns the light off.
+
+dimming – This is about controlling brightness of a light. We use the brightness in % (note minimum brightness is not off). The range has been calibrated so there are perceptually similar steps in brightness over the range. You can set the “brightness” key in the “dimming” object to a specific value, e.g. the following command sets the light to 50% of its maximum brightness.
+
+Address	https://<bridge IP address>/clip/v2/resource/light/<id>
+Method	PUT
+Header	hue-application-key: <appkey>
+Body	{"dimming": {"brightness": 50}}
+Colors Get More Complicated
+The color point of light has lots of ways of being quantified. The diagram below shows a plot of what is known as the CIE color space – the 3 triangles outline the colors which Hue can address.
+
+
+
+All points on this plot have unique xy coordinates that can be used when setting the color of a Hue bulb. If an xy value outside of bulbs relevant Gamut triangle is chosen, it will produce the closest color it can make. You can find the supported gamut of each light by performing a GET on the light resource. To control lights with xy use the “xy” sub-object within the “color” object which takes an x and y values between 0 and 1 e.g. {"color": {"xy": {"x":0.675, "y":0.322}}} is red.
+
+We can also choose to address the color point of light in a different way, using colors on the black curved line in the center of the diagram. This is the line that follows white colors from a warm white to a cold white. Hue lights typically support color temperatures from 2000K (warm) to 6500K (cold) with high quality white light. To set the light to a white value you need to interact with the “color_temperature” object, which takes values in a scale called “reciprocal megakelvin” or “mirek”. Using this scale, the warm white color 2000K is 500 mirek {"color_temperature": {"mirek": 500}} and the cold white color 6500K is 153 mirek. As with xy, the light will go to the closest value it can produce if the specified color temperature is outside of the achievable range. You can find the supported color temperature range of each light by performing a GET on the light resource.
+
+An important note is that availability of the feature objects depends on device capabilities. So for example a light that has no color capabilities, will not have the color feature object.
+
+Representations
+The Hue system is built on the principle of representations. Each object in the Hue system has a corresponding resource in the Hue interface (a representation of the real object). You interact directly with these representations and afterwards the necessary Zigbee commands are sent out to lights to effect the change.
+
+This lets us do things fast without worrying about the wireless messages bouncing between the lights, but it can mean that things are temporarily inconsistent. By this we mean the state of the lights and the state of their representation are not the same for a short period. It corrects itself after a while, but for example if you set all your lights to red and then power cycle a light so that it goes to white, it could take a few minutes for the bridge to update its representation.
+
+Rooms
+A user can have a lot of devices in their home. To organize them, we typically list devices per room, as each device can only be part of one room. By now it will probably be clear that retrieving the list of rooms can be done by a GET on /resource/room. This shows the id and name of each room, with the array of “children” referring to the devices in the room. Referencing the devices uses the same universal method as we’ve seen before with services i.e. using “rid” and “rtype”. As you can see in the example below the room itself also offers a “grouped_light” service. This can be used to control the lights as a group, in a similar way as controlling an individual light.
+
+Example representation of a room:
+
+{
+    "type": "room",
+    "id": "708d8a89-5d05-408f-b43c-830fbff8316e",
+    "metadata": {
+        "archetype": "living_room",
+        "name": "Living room"
+    },
+    "children": [
+        {
+            "rid": "a91cde76-1d98-400c-873d-12f241f26145",
+            "rtype": "device"
+        },
+        {
+            "rid": "25f1f7e4-e409-4b64-a1d7-8186916de2d6",
+            "rtype": "device"
+        }
+    ],
+    "services": [
+        {
+            "rid": "27a6cc29-57e3-4e3e-b83d-f9cc33cc9629",
+            "rtype": "grouped_light"
+        }
+    ]
+}
+Limitations
+With these commands you can control any number of your lights in any way you want, just address the correct light resource and send it the command you want.
+
+We have some limitations to bear in mind:
+
+We can’t send commands to the lights too fast. If you stick to around 10 commands per second to the /light resource as maximum you should be fine. For /grouped_light commands you should keep to a maximum of 1 per second. The REST API should not be used to send a continuous stream of fast light updates for an extended period of time, for that use case you should use the dedicated Hue Entertainment Streaming API.
+
+If you try and control multiple conflicting parameters at once e.g. {"color": {"xy": {"x":0.5,"y":0.5}}, "color_temperature": {"mirek": 250}} the lights can only physically do one, for this we apply the rule that xy beats ct. Simple.
+
+All your lights have to be in range of the bridge. If you can control them from the Hue app then you’re fine to play with them via the API. Remember all lights act as a signal repeater so if you want more range put a light in between.
+
+Events
+As we have seen, you need to use a GET request to retrieve the state of resources when you first connect to the Hue Bridge. However, while you are connected, other applications and control methods can modify the state of those resources as well. It is important to not try to stay up to date by performing repeated GET requests, as that is bad for the performance of the system and generally gives a laggy user experience. Instead, you can subscribe to retrieving proactive event notifications immediately when something changes. This can be done by leveraging ‘Server-Sent Events’ (SSE) under the /eventstream endpoint:
+
+curl --insecure -N -H 'hue-application-key: <appkey>' -H 'Accept: text/event-stream' https://<ipaddress>/eventstream/clip/v2
+
+Events have an id, timestamp, type (‘update’, ‘add’, ‘delete’, ‘error’), and data field which contains the changed properties of the resource in the same format as a GET response on the same resource type, but with all properties optional as each event only includes the properties that changed. The following is an example event stream that would result from turning a light on and off:
+
+id: 1634576695:0
+data: [{"creationtime":"2021-10-18T17:04:55Z","data":[{"id":"e706416a-8c92-46ef-8589-3453f3235b13","on":{"on":true},"owner":{"rid":"3f4ac4e9-d67a-4dbd-8a16-5ea7e373f281","rtype":"device"},"type":"light"}],"id":"9de116fc-5fd2-4b74-8414-0f30cb2cbe04","type":"update"}]
+
+id: 1634576699:0
+data: [{"creationtime":"2021-10-18T17:04:59Z","data":[{"id":"e706416a-8c92-46ef-8589-3453f3235b13","on":{"on":false},"owner":{"rid":"3f4ac4e9-d67a-4dbd-8a16-5ea7e373f281","rtype":"device"},"type":"light"}],"id":"5ebb24e4-0563-43e2-8e8e-c10fc4f0095f","type":"update"}]
+
+On HTTP1.1, you will need a separate connection for the SSE request and regular requests, but we recommend using HTTP2 to multiplex them over a single connection which is more resource efficient.
+
+There is a 1 second rate limit on the amount of event containers the Bridge will send. If the same property has changed twice within that timeframe, you only get the last state. If multiple resources have changed within that timeframe, then you will get multiple events grouped in a single container.
+
+Note that events are currently only openly available on the local network API, not on the Cloud API.
+
+More
+There’s a lot more to the Hue System, for example:
+
+Zones are a way of grouping just like rooms, but they group services rather than devices, and have no restrictions i.e. services can be part of multiple zones
+Scenes are a way of creating preset light settings for all lights within a room or zone, which can then be easily recalled later
+Sensor services like “motion”, “light_level”, “temperature”, and “contact” can indicate information about the environment
+Button service can be used to receive an event when a user presses a button on one of our button/switch devices
+Entertainment configurations enable fast changing position based light effects for Hue Entertainment use cases
+Behaviors are used to create and configure automations in the Hue System, however this is under development and at this moment you can only list behaviors
+They all follow many of the same core concepts you have just learned about, so have fun exploring our full API Reference!
+
+Cloud API
+The Hue API V2 regular getting started guide is based on the local network API, which we typically favor for its speed and reliability. However if your application runs in the cloud or on a device outside the local network, you need to use the Cloud API.
+
+Hue CLIP API version v2
+https://{bridge}/clip/v2
+
+bridge: required(string)
+The ip address or hostname of the bridge
+
+/resource
+API to retrieve all API resources
+
+/resourceget
+/resource/light
+API to manage light services. These are offered by devices with lighting capabilities.
+
+/resource/lightget
+/resource/light/{id}put get
+/resource/scene
+API to manage scenes. Scenes are used to store and recall settings for a group of lights.
+
+/resource/scenepost get
+/resource/scene/{id}delete put get
+/resource/room
+API to manage rooms. Rooms group devices and each device can only be part of one room.
+
+/resource/roompost get
+/resource/room/{id}delete put get
+/resource/zone
+API to manage zones. Zones group services and each service can be part of multiple zones.
+
+/resource/zonepost get
+/resource/zone/{id}delete put get
+/resource/bridge_home
+API to manage bridge homes. Homes group rooms as well as devices not assigned to a room.
+
+/resource/bridge_homeget
+/resource/bridge_home/{id}get
+/resource/grouped_light
+API to manage grouped light services. These are offered by rooms, zones, and homes.
+
+/resource/grouped_lightget
+/resource/grouped_light/{id}put get
+/resource/device
+API to manage devices. Devices have device level properties and offer services such as light. Bridge device cannot be deleted.
+
+/resource/deviceget
+/resource/device/{id}delete put get
+/resource/bridge
+API to manage the bridge
+
+/resource/bridgeget
+/resource/bridge/{id}put get
+/resource/device_software_update
+API to manage device update services. These services are present for devices that support software update.
+
+/resource/device_software_updateget
+/resource/device_software_update/{id}put get
+/resource/device_power
+API to manage device power services. These are offered by battery powered devices.
+
+/resource/device_powerget
+/resource/device_power/{id}put get
+/resource/zigbee_connectivity
+API to manage zigbee connectivity services. These are offered by zigbee connected devices.
+
+/resource/zigbee_connectivityget
+/resource/zigbee_connectivity/{id}put get
+/resource/zgp_connectivity
+API to manage zgp connectivity services. These are offered by zigbee green power devices.
+
+/resource/zgp_connectivityget
+/resource/zgp_connectivity/{id}put get
+/resource/zigbee_device_discovery
+API to manage zigbee device discovery service. This is offered by the bridge for commissioning.
+
+/resource/zigbee_device_discoveryget
+/resource/zigbee_device_discovery/{id}put get
+/resource/motion
+API to manage motion services. These are offered by devices with motion sensing capabilities.
+
+/resource/motionget
+/resource/motion/{id}put get
+/resource/service_group
+API to manage service group services. These are services that aggregate their distinct children into grouped services. For example, adding one or more motion services as children will result in a grouped_motion service that aggregates the motions service report.
+
+/resource/service_grouppost get
+/resource/service_group/{id}delete put get
+/resource/grouped_motion
+API to manage grouped motion services. These are offered by service groups with archetype “sensor_group”.
+
+/resource/grouped_motionget
+/resource/grouped_motion/{id}put get
+/resource/grouped_light_level
+API to manage grouped light-level services. These are offered by service groups with archetype “sensor_group”.
+
+/resource/grouped_light_levelget
+/resource/grouped_light_level/{id}put get
+/resource/camera_motion
+API to manage camera_motion services. These are offered by devices with camera based motion sensing capabilities.
+
+/resource/camera_motionget
+/resource/camera_motion/{id}put get
+/resource/temperature
+API to manage temperature services. These are offered by devices with temperature sensing capabilities.
+
+/resource/temperatureget
+/resource/temperature/{id}put get
+/resource/light_level
+API to manage light level services. These are offered by devices with light level sensing capabilities.
+
+/resource/light_levelget
+/resource/light_level/{id}put get
+/resource/button
+API to manage button services. These are offered by devices with buttons.
+
+/resource/buttonget
+/resource/button/{id}put get
+/resource/bell_button
+API to manage button services. These are offered by devices with buttons.
+
+/resource/bell_buttonget
+/resource/bell_button/{id}put get
+/resource/relative_rotary
+API to manage relative rotary services. These are offered by devices with rotary capabilities.
+
+/resource/relative_rotaryget
+/resource/relative_rotary/{id}put get
+/resource/behavior_script
+API to discover available scripts that can be instantiated
+
+/resource/behavior_scriptget
+/resource/behavior_script/{id}get
+/resource/behavior_instance
+API to manage instances of script
+
+/resource/behavior_instancepost get
+/resource/behavior_instance/{id}delete put get
+/resource/geofence_client
+API for geofencing functionality
+
+/resource/geofence_clientpost get
+/resource/geofence_client/{id}delete put get
+/resource/geolocation
+API for setting the geolocation
+
+/resource/geolocationget
+/resource/geolocation/{id}put get
+/resource/entertainment_configuration
+API to manage entertainment configurations, used for Hue Entertainment functionality
+
+/resource/entertainment_configurationpost get
+/resource/entertainment_configuration/{id}delete put get
+/resource/entertainment
+API to manage entertainment services. These are offered by devices with color lighting capabilities.
+
+/resource/entertainmentget
+/resource/entertainment/{id}put get
+/resource/homekit
+API to manage homekit service
+
+/resource/homekitget
+/resource/homekit/{id}put get
+/resource/matter
+API to manage matter service
+
+/resource/matterget
+/resource/matter/{id}put get
+/resource/matter_fabric
+API to manage matter fabrics
+
+/resource/matter_fabricget
+/resource/matter_fabric/{id}delete get
+/resource/smart_scene
+API to manage smart scenes
+
+/resource/smart_scenepost get
+/resource/smart_scene/{id}delete put get
+/resource/contact
+API to manage contact sensor state for general purpose cases. These are offered by devices that have a static “switch” position. Not necessarily a physical switch.
+
+/resource/contactget
+/resource/contact/{id}put get
+/resource/tamper
+API to manage device tamper state. Offered by devices capable of detecting tampering.
+
+/resource/tamperget
+/resource/tamper/{id}put get
+/resource/motion_area_configuration
+API to manage motion area's
+
+/resource/motion_area_configurationpost get
+/resource/motion_area_configuration/{id}delete put get
+/resource/motion_area_candidate
+API to manage motion area services of lights
+
+/resource/motion_area_candidateget
+/resource/motion_area_candidate/{id}put get
+/resource/convenience_area_motion
+API to motion area based motion sensors for convenience use case
+
+/resource/convenience_area_motionget
+/resource/convenience_area_motion/{id}put get
+/resource/security_area_motion
+API to motion area based motion sensors for security use case
+
+/resource/security_area_motionget
+/resource/security_area_motion/{id}put get
+/resource/speaker
+API to manage speaker services. These are offered by devices with speakers.
+
+/resource/speakerget
+/resource/speaker/{id}put get
+/resource/clip
+API to reflect public clip services
+
+/resource/clipget
+/resource/clip/{id}put get
+/resource/wifi_connectivity
+API to expose wifi_connectivity status
+
+/resource/wifi_connectivityget
+/resource/wifi_connectivity/{id}put get
+
+Hue Bridge Discovery
+There are several ways to discover a Hue bridge in a network. This section describes the best practice such that Hue applications operate in a similar manner to provide the best user experience. Discovering of the bridge is only supported in case the Hue bridge and the 3rd party devices running the 3rd party application, are located in the same network (logical subnet) and not from a web browser. In other situations the Remote API (with OAUTH2) should be used, which doesn't require these discovery methods. All discovery methods to find the bridge should only take place during the first installation of your application or when the application detects that the IP address of the bridge has been changed and the bridge is no longer reachable.
+ 
+
+A flowchart of the steps is illustrated at the end of this article, and has the following options to find the bridge.
+
+NOTE 1 – UPnP (or more specifically the UPnP subset Simple Service Discovery Protocol (SSDP)) used to be available as another discovery method but has been deprecated in favor of mDNS and will be disabled in Q2 2022.
+
+NOTE 2 – Both automatic local discovery methods are not available for web applications, so web applications need to use the remote API (or ask the user to enter the Hue Bridge ip address manually)
+
+1. mDNS
+Hue bridge supports local discovery via mDNS. For information on mDNS visit: https://en.wikipedia.org/wiki/Multicast_DNS
+Hue mDNS service name is registered with IANA along with the TXT keys, hue is the service name and bridgeid and modelid are included as TXT fields.  For more info please visit: https://www.iana.org/assignments/service-names-port-numbers/service-names-port-numbers.xhtml?&search=hue.  mDNS is available Hue bridge v2.x (squared-shaped) and supported with firmware version 1.23 and beyond.  Hue bridge response reporting mDNS name is as follows:
+
+Philips Hue - xxxxxx._hue._tcp._local
+protocol: tcp
+service: hue
+name: Philips Hue - xxxxxx where xxxxxx are the last 6 digits of the bridge ID.
+Example: Using DNS-SD protocol to browse for services on Windows/Mac
+
+Browse for all instances of the _hue service:
+dns-sd -B _hue._tcp local.
+
+Look up the information about the Bridge named Philips Hue – 26B8F8:
+dns-sd -L "Philips Hue - 26B8F8" _hue._tcp local.
+
+Get the IP address for the given host name My-Hue-Bridge:
+dns-sd -G v4 My-Hue-Bridge.local
+
+2. Discovery endpoint
+The Hue bridge periodically polls the Hue Cloud, which stores both the external and internal (in the home network) IP of the bridge, plus the bridge id. If the Cloud has not received the “I’m alive” message from a specific bridge for a longer period it will consider the bridge disconnected. The Hue Cloud has linked the public IP address of the users network with the bridge id and local IP address of the Hue bridge. In case the 3rd party application runs from the same users network, and as such using the same public IP address, it is possible to retrieve the local IP address with a GET request to https://discovery.meethue.com. This results in a response with the list of connected bridges in the network. For example when three bridges are found the reply will be similar to:
+
+{
+  "id":"001788fffe100491",
+  "internalipaddress":"192.168.2.23",
+  "macaddress":"00:17:88:10:04:91",
+  "name":"Philips Hue"
+},
+{
+  "id":"001788fffe09a168",
+  "internalipaddress":"192.168.88.252"
+},
+{
+  "id":"001788fffe16c18f",
+  "internalipaddress":"192.168.2.20",
+  "macaddress":"00:17:88:16:c1:8f",
+  "name":"Philips Hue"
+}
+Depending on the firmware release of the Hue bridge the amount of information per Hue bridge can be different, e.g. the second Hue bridge in the reply above, it does not contain the “macaddress” and “name” items.
+
+In case of an empty JSON array reply (i.e. [ ]), no Hue bridge has been found. This can be because the user never connected the bridge to the Internet, in which case the other discovery options need to be used.
+
+The rate limit of using the discovery endpoint is maximum one request per 15 minutes per client. Typically it should be much less than that because the discovered IP can be stored and only rechecked when a request times out (as the ip might have changed). More regular ip scanning can always be done with mDNS.
+
+3. Manual IP
+Actually, this step is not an automatic discovery, but here the option is given to manually enter the IP address of the Hue bridge. Advise should be given to the user to check the IP address on the router, if not found, or in case the Hue bridge is not found on that IP address the user should be notified to check the connection with the Hue bridge, and ask if the second LED (network connection) on the Hue bridge is on. Typically this option would only show up as a fallback if automatic discovery has failed.
+
+Check
+It is advisable to validate information from these bridges before giving the user the option to select one bridge from the list for further control. The typical way to do that is to read the configuration information from the bridge by using an http request. It is not necessary to authenticate the application with the bridge. This can be executed by sending a GET https://<bridge ip address>/api/0/config request.
+
+This will result in a response similar to:
+
+{
+    "name": "Smartbridge 1",
+    "swversion": "1947054040",
+    "apiversion": "1.46.0",
+    "mac": "00:17:88:25:b8:f8",
+    "bridgeid": "001788FFFE25B8F8",
+    "factorynew": false,
+    "replacesbridgeid": null,
+    "modelid": "BSB002",
+}
+The response can be different depending on the firmware release of the Hue bridge.
+
+In case of multiple bridges detected in the application, you can either list the found bridges by bridge id for the user to select one, or start pushlink authorization in parallel on all bridges and let the user select the bridge implicitly by pressing the pushlink button.
+
+In case of a single bridge found, the application should continue using the found IP address and go forward with authorizing access to the Hue bridge by the application.
+
+The application should store the linked IP address for further usage, and check every time when it is restarted if this bridge is still responding, so that the discovery and authentication process is not required every time the application starts, resulting in a better user experience.
+
+Flowchart
+Flowchart illustrating discovery of a Hue bridge:
+
+
+Hue EDK
+If you are using the Philips Hue EDK for entertainment applications, then the Hue EDK Connectionflow already implements the above logic, so you only need to implement the user interface
+
+Using HTTPS
+For security reasons, the local Hue API has to be accessed using HTTP over TLS (HTTPS) on port 443. This section explains how to use HTTPS specifically for the local API.
+Hue Bridge Root CA
+Signify has issued two private root CA Certificates used for Hue Bridges: one that is currently in use, and one secondary which we may switch to in the future. To use HTTPS correctly, the client must validate the Hue Bridge certificate against these root CA certificates. This is typically done by adding the CA certificate bundle into the key store trusted by the HTTP client, or for some HTTP clients by adding it as an input parameter when setting up the HTTPS connection. The root certificate bundle is shown below in PEM format, with the currently active one on top and secondary on the bottom.
+
+-----BEGIN CERTIFICATE-----
+MIICMjCCAdigAwIBAgIUO7FSLbaxikuXAljzVaurLXWmFw4wCgYIKoZIzj0EAwIw
+OTELMAkGA1UEBhMCTkwxFDASBgNVBAoMC1BoaWxpcHMgSHVlMRQwEgYDVQQDDAty
+b290LWJyaWRnZTAiGA8yMDE3MDEwMTAwMDAwMFoYDzIwMzgwMTE5MDMxNDA3WjA5
+MQswCQYDVQQGEwJOTDEUMBIGA1UECgwLUGhpbGlwcyBIdWUxFDASBgNVBAMMC3Jv
+b3QtYnJpZGdlMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEjNw2tx2AplOf9x86
+aTdvEcL1FU65QDxziKvBpW9XXSIcibAeQiKxegpq8Exbr9v6LBnYbna2VcaK0G22
+jOKkTqOBuTCBtjAPBgNVHRMBAf8EBTADAQH/MA4GA1UdDwEB/wQEAwIBhjAdBgNV
+HQ4EFgQUZ2ONTFrDT6o8ItRnKfqWKnHFGmQwdAYDVR0jBG0wa4AUZ2ONTFrDT6o8
+ItRnKfqWKnHFGmShPaQ7MDkxCzAJBgNVBAYTAk5MMRQwEgYDVQQKDAtQaGlsaXBz
+IEh1ZTEUMBIGA1UEAwwLcm9vdC1icmlkZ2WCFDuxUi22sYpLlwJY81Wrqy11phcO
+MAoGCCqGSM49BAMCA0gAMEUCIEBYYEOsa07TH7E5MJnGw557lVkORgit2Rm1h3B2
+sFgDAiEA1Fj/C3AN5psFMjo0//mrQebo0eKd3aWRx+pQY08mk48=
+-----END CERTIFICATE-----
+-----BEGIN CERTIFICATE-----
+MIIBzDCCAXOgAwIBAgICEAAwCgYIKoZIzj0EAwIwPDELMAkGA1UEBhMCTkwxFDAS
+BgNVBAoMC1NpZ25pZnkgSHVlMRcwFQYDVQQDDA5IdWUgUm9vdCBDQSAwMTAgFw0y
+NTAyMjUwMDAwMDBaGA8yMDUwMTIzMTIzNTk1OVowPDELMAkGA1UEBhMCTkwxFDAS
+BgNVBAoMC1NpZ25pZnkgSHVlMRcwFQYDVQQDDA5IdWUgUm9vdCBDQSAwMTBZMBMG
+ByqGSM49AgEGCCqGSM49AwEHA0IABFfOO0jfSAUXGQ9kjEDzyBrcMQ3ItyA5krE+
+cyvb1Y3xFti7KlAad8UOnAx0FBLn7HZrlmIwm1QnX0fK3LPM13mjYzBhMB0GA1Ud
+DgQWBBTF1pSpsCASX/z0VHLigxU2CAaqoTAfBgNVHSMEGDAWgBTF1pSpsCASX/z0
+VHLigxU2CAaqoTAPBgNVHRMBAf8EBTADAQH/MA4GA1UdDwEB/wQEAwIBBjAKBggq
+hkjOPQQDAgNHADBEAiAk7duT+IHbOGO4UUuGLAEpyYejGZK9Z7V9oSfnvuQ5BQIg
+IYSgwwxHXm73/JgcU9lAM6c8Bmu3UE3kBIUwBs1qXFw=
+-----END CERTIFICATE-----
+
+Common name validation
+The other part of the certificate validation is checking that the Subject Common Name (CN) on the certificate matches the bridge id of the bridge you are trying to connect to. This is typically done by using the bridge id as hostname and adding a custom resolver that resolves it to the IP address, or by injecting a custom hostname verifier into the HTTPS client which checks that the server principal name matches the bridge id.
+
+CURL Example
+In this example it is assumed that the CA certificate bundle above is stored in a file called huebridge_cacert_bundle.pem. Furthermore the <ipaddress>, <hue-application-key> and <bridgeid> should be replaced by the actual values for the respective bridge.
+
+First, this is an example curl command line request to retrieve the list of lights if it could be done using plain HTTP:
+
+curl http://<ipaddress>/api/<hue-application-key>/lights
+
+The equivalent request on HTTPS would then be:
+
+curl --cacert huebridge_cacert_bundle.pem --resolve "<bridgeid>:443:<ipaddress>" https://<bridgeid>/api/<hue-application-key>/lights
+
+Disabling certificate validation (e.g. in the curl example using the --insecure command line argument) can be done for development/testing purposes, but must never be used in production.
+
+Intermediate certificates
+By inspecting the certificate chain on a Hue Bridge
+
+openssl s_client -showcerts -connect <ipaddress>:443
+
+it can be seen that currently the device certificate is signed directly by the root certificate. In the future – in particular when we would switch to the secondary root certificate – the device certificates will likely be signed by an intermediate certificate which is in turn signed by the root. You still only have to bundle the root certificates with your client application, since the Hue Bridge would present both its device certificate and intermediate certificate during the TLS handshake. However, care should be taken that the HTTPS library you are using has support for certificate chains with intermediate certificates.
+
+Self-signed certificates
+Historically, a small subset of early produced Hue Bridges still used self-signed certificates. These bridges have since been updated to use certificates signed by Signify’s private Hue Bridge CA. If you run into a certificate validation error on an authentic Hue Bridge using the above guideline, then ensure you have automatic update enabled and/or manually update the bridge by connecting to it with the Hue app. If your app previously contained logic to handle these self-signed certificates by a “trust on first use” policy, then it is important to handle the case where the self-signed certificate is replaced by a properly signed certificate (and additionally the logic to handle self-signed certificates can be removed to simplify your app).
+
+Web Browser
+Web browsers do not have access to the root certificate of the Hue Bridges. This means that in case you would access the bridge using a browser (e.g. going to https://<ip-address bridge>) the browser will complain that the connection is not secure due to the fact that the certificate has not been certified by a trusted third party, and will ask you whether you want to continue and trust the certificate.
+
+Performance
+For performance reasons it is important to make sure consecutive requests within a short timeframe share the same connection by keeping the connection alive. This is typically supported by proper HTTP client libraries. The Hue Bridge also supports stateless session resumption with TLS session tickets, which we prefer clients to use to quickly resume TLS sessions on consecutive connections.
+
+Hue EDK
+If you are using the Philips Hue EDK for entertainment applications, then you don’t need to worry about any of the above, as the Hue EDK has full support for HTTPS built in.
+
+Plain HTTP support
+Previously, the Hue API V1 has been accessible over both HTTPS and plain HTTP, but support for HTTP is removed via a firmware update. The Hue API V2 has always supported HTTPS exclusively. So HTTPS must be used at all times. Furthermore, no fallback to HTTP should be implemented, since that would defeat the purpose of HTTPS (for example, a malicious actor spoofing a Hue Bridge would pose as not supporting HTTPS, triggering the fallback to HTTP to obtain sensitive data like the hue-application-key).
+
+Hue Tap Scene Programming
+Tap Buttons are programmed via Rules, using the new Rule Engine. This is a bridge feature.
+If you found/commissioned your hue tap via the Android/iOS App, you will notice that the App creates 4 default Rules for the tap in the bridge.
+
+URL	/api/<username>/rules
+Method	GET
+Version	1.3
+Permission	whitelist
+Each rule has conditions and actions. So, for example we may have a condition: If button 2 pressed then perform this action (e.g. activate a scene).
+
+Each tap button has a button event id mapping, these are currently:
+
+Button	Code
+Button 1 (1 dot)
+
+34
+
+Button 2 (2 dots)
+
+16
+
+Button 3 (3 dots)
+
+17
+
+Button 4 (4 dots)
+
+18
+
+So, if you want to assign a button to a scene you have 2 ways. You can either update an existing rule (i.e. find the rule with the buttonevent id you wish to change) or create a another rule (however, if you do this the bridge will execute all rules for that button).
+
+You will need to know the Scene ID of the rule you wish to assign the button to. Usually you would create a scene in your app, for which your scene id should be known. You can find the bridge scenes by:
+
+https://<Your Bridge IP>/api/<username>/scenes
+
+To update an existing rule:
+
+URL	/api/<username>/rules/<id>
+Method	PUT
+Version	1.3
+Permission	whitelist
+Sample Response
+{
+    "actions": [
+        {
+            "address": "/groups/0/action",
+            "method": "PUT",
+            "body": {
+                "scene": "<SCENE ID>"
+            }
+        }
+    ]
+}
+To add a new rule for a button:
+
+In this case you need to know the sensor ID of your Hue Tap, you can find this by Getting all the sensors (this will be the sensor of type “ZGPSwitch”)
+
+URL	/api/<username>/rules/<id>
+Method	POST
+Version	1.3
+Permission	whitelist
+So, if the above 2 conditions are satisfied: i.e. if button 2 (event 16) is pressed and lastupdated has changed (this ensures the rule is triggered everytime you press the button) then activate the Scene (with your passed Scene ID).
+
+Note that integers and booleans are passed as JSON strings in the conditions
+
+Create a Hue Tap Toggle Button
+So, you are trying to create a hue tap toggle button and struggling? Yes, it's a bit tricky if you don't know how. This guide will show you how it's done. In this example we show you how to program a hue tap button to toggle a light on and off. However it can easily be modified to toggle scenes for example or other attributes.
+Firstly we need to create a generic sensor. See supported sensors for a list of all supported sensor types.
+The generic sensor ‘state’ contains a flag attribute which we will use to store the toggle state.
+
+Button	Tap
+Channel	FoH
+Channel
+1	11	15
+2	15	20
+3	20	11
+4	25	25
+URL	/api/<username>/sensors/
+Method	POST
+Version	1.3
+Permission	whitelist
+{
+ "name":"Light1State",
+ "type":"CLIPGenericFlag",
+ "modelid":"toggle01",
+ "manufacturername":"ManufacturerName",
+ "swversion":"0.1",
+ "uniqueid":"0123456A"
+}
+Sample Response
+
+[{ "success":{"id": "7"} }]
+
+Note or store down the created sensor id (7 in this example). This is needed later when creating the rules.
+
+Create 1st Rule
+
+Our first rule detects if a hue tap button is pressed and the flag of our newly created sensor is set to false. If these conditions are met we turn 1 light on, and update the sensor flag to true.
+
+Note that you also need to know the sensor Id of the users hue tap (2 in this example). This can be done by getting the sensors and checking which ones have type: “ZGPSwitch”.
+Button event 34 represents the hue tap button 1. See the hue tap scene programming guide for all hue tap button mappings.
+
+URL	/api/<username>/rules/<id>
+Method	POST
+Version	1.3
+Permission	Whitelist
+Sample Body
+
+{
+    "name": "Light1 On via Tap1_34",
+    "status": "enabled",
+    "conditions": [
+        {
+            "address": "/sensors/2/state/buttonevent",
+            "operator": "eq",
+            "value": "34"
+        },
+        {
+            "address": "/sensors/2/state/lastupdated",
+            "operator": "dx"
+        },
+        {
+            "address": "/sensors/7/state/flag",
+            "operator": "eq",
+            "value": "false"
+        }
+    ],
+    "actions": [
+        {
+            "address": "/lights/1/state",
+            "method": "PUT",
+            "body": {
+                "on": true
+            }
+        },
+        {
+            "address": "/sensors/7/state",
+            "method": "PUT",
+            "body": {
+                "flag": true
+            }
+        }
+    ]
+}
+Create 2nd Rule
+
+Our second rule is pretty much the same as the above, except we now check that the sensor ‘state’ flag is true, and if so we turn the light off.
+
+URL	/api/<username>/rules/<id>
+Method	POST
+Version	1.3
+Permission	Whitelist
+Sample Body
+
+{
+    "name": "Light1 Off via TAP1_34",
+    "status": "enabled",
+    "conditions": [
+        {
+            "address": "/sensors/2/state/buttonevent",
+            "operator": "eq",
+            "value": "34"
+        },
+        {
+            "address": "/sensors/2/state/lastupdated",
+            "operator": "dx"
+        },
+        {
+            "address": "/sensors/7/state/flag",
+            "operator": "eq",
+            "value": "true"
+        }
+    ],
+    "actions": [
+        {
+            "address": "/lights/1/state",
+            "method": "PUT",
+            "body": {
+                "on": false
+            }
+        },
+        {
+            "address": "/sensors/7/state",
+            "method": "PUT",
+            "body": {
+                "flag": false
+            }
+        }
+    ]
+}
+And thats all! Button 1 now toggles your first light on and off.
+
+Hue System Performance
+This note describes some aspects of the performance of the hue system for light control. These can be used by the application designer to optimally use the hue system without overloading it. The reader of this document is expected to be familiar with the Philips hue API description and usage. The Philips hue API is a RESTful interface over HTTPS for controlling the hue lights.
+It is strongly advised to send less commands than the maximum indicated in this note, otherwise the ZigBee network of the hue system may not function correctly with other commands on the network, e.g. hue Tap. For any feature where you need to send fast light updates for an extended period of time, you must use the dedicated Hue Entertainment Streaming API.
+
+Aspects of System Performance
+
+In this note, the following aspects of the hue system performance will be discussed:
+
+System latency:
+
+This is the time between sending a hue API command to the bridge and completion of the light effect on the lamp, e.g. setting a lamp to certain brightness and color when transitiontime=0 is used.
+
+System throughput:
+
+This is the number of light effects per second that can be handled by the hue bridge (and the rest of the system).
+
+Also, some special situations will be discussed, in which the performance of the system can deviate from the normal latency and throughput behavior.
+
+System Latency
+
+Using the CLIP interface, an application can dispatch light commands into the bridge. The bridge will translate these commands into (one or more) corresponding ZigBee message(s). These messages will be transmitted over the ZigBee network; the lamp(s) will receive these message(s), and update their light state(s). The system latency is defined as the time between sending a hue API command (CLIP command in image) to the bridge and completion of the light effect on the lamp, e.g. setting a lamp to certain brightness and color – when using parameter transitiontime=0 (i.e. immediate transition).
+
+Table 1 below summarizes the system latency that one can expect. As obvious from the table, this latency depends on the number of ZigBee messages that result out of the hue API command – details of this translation will be discussed in the Translation of hue API commands section below. The system latencies listed in Table 1 have been measured under the following conditions:
+
+he hue API command is controlling a single lamp (unicast message)
+The lamp is already on
+The parameter transitiontime is set to 0
+The lamp can be reached via a single ZigBee hop
+A wired Ethernet connection is used between PC or app and router and between router and hue bridge (being independent of Wifi latencies)
+There is no background ZigBee traffic (such as software download)
+The maximum system throughput rate from the System Throughput section is respected
+The values in the table are averages from a series of measurements; variations of about +/-5 ms are typical.
+
+Table 1: Average latency for various hue API messages
+
+#ZigBee messages per hue API command	parameters used in body of hue API command (example)	average latency
+1	brightness	55 ms
+2	brightness + color	95 ms
+3	brightness + color + on	125 ms
+Translation of Hue API Commands to ZigBee Messages
+
+The bridge has to translate the set of parameters in the hue API command into one or more ZigBee messages; Table 1 above summarizes the number of ZigBee messages that are transmitted by the bridge as result of the parameters used in a single hue API command. As an example, a hue API command with “bri” and “sat” parameters, will be translated into 2 ZigBee messages.
+
+As a consequence, for optimal performance, the application should not send superfluous parameters in a hue API command, e.g. there is no need to include an “on” parameter in the hue API command when a lamp is already (known to be) on, and no need to include a “bri” parameter when only the color of a lamp needs to be updated.
+
+Table 2: Translation of hue API commands to ZigBee messages
+
+Parameters used in body of hue API command	#ZigBee messages
+bri	1
+hue	1
+sat	1
+xy	1
+ct	1
+on	1
+transitiontime	02
+bri + xy	2
+bri + xy + on	3
+bri + hue	2
+bri + sat	2
+bri + hue + sat	2
+bri + hue + sat + on	3
+bri + ct	2
+bri + ct + on	3
+System Throughput
+
+Hue API commands are dispatched by an application into the bridge. The bridge will translate these into corresponding ZigBee message(s), and transmit those. In this process, the bridge will take into account the known throughput of the various parts of the system, and maximum allowed ZigBee messages indicated in the ZigBee standard, and will schedule messages for ZigBee transmission at a corresponding rate (“throttling” to prevent overloading the ZigBee network). Apart from the ZigBee messages resulting from the CLIP commands sent by your application, other ZigBee messages are also sent and received by the bridge (e.g. scene setting due to hue tap switch, system housekeeping, software download, ..).
+
+The throttling takes into account the combined system load of these messages of various sources. The available system throughput (from the hue API) is thus restricted by the number of ZigBee messages per second that can be handled by the system, which is approximately 25 ZigBee messages/s. Depending on the number of ZigBee messages that result from a hue API command, the throughput (in hue API commands/s) and time between consecutive hue API commands as illustrated in Table 3 can be derived.
+
+Table 3: Throughput for various hue API commands
+
+#ZigBee messages per hue API command	Parameters used in body of hue API command (example)	System throughput	Time between hue API messages
+1	setting brightness	brightness	40 ms
+1	setting brightness+color	25 hue API commands/s	80 ms
+3	setting brightness + color+on	2 hue API commands/s	120 ms
+As soon as an application exceeds these rates, buffering will occur in the bridge, which will significantly increase the latency for following commands. Therefore, exceeding these rates should be avoided.
+
+Special Situations
+
+In certain situations, the performance of the system can deviate from the latency and throughput mentioned in the previous sections. This section will discuss some situations, and provide tips how to avoid them.
+
+Clogging
+
+As indicated in the System Throughput section, sending hue API commands at a rate exceeding the throughput limit will cause the commands to be piled up inside the bridge (“buffering”), leading to considerable latency increase. Worst case this can be several seconds.
+
+When exceeding the throughput limit (and hence buffering occurring), there is no direct indication to the application that buffering is occurring – so (initially) the application is unaware of the buffering, and the latency will be significantly larger than described above. When the application continues to send at such a rate exceeding the capabilities of the system, after some time the buffer in bridge will become full, and the hue API command will be dropped, and an error similar to this one is reported in the reply to the hue API command that got dropped:
+
+{
+"error":{
+"type":901,
+"address":"/lights/1/state",
+"description":"Internal error, 503"
+}
+}
+Parallel Activity
+
+The described latency and throughput behavior assumes that a single application is controlling the system. In case of multiple applications sending hue API commands, the available resources in the system have to be shared, resulting in that these applications will experience a reduced throughput and increased latency.
+
+Interruptions in IP Connection
+
+The latency and throughput figures reported in the preceding sections are relevant for a wired Ethernet connection from the device sending the hue API commands to the bridge. If this wired connection is replaced with a wireless connection, it results in additional latencies, e.g. 4 ms in a particular test setup, which is small compared to the total latency described in the above Translation of hue API commands section.
+
+However, in specific situations where a packet gets lost on the wireless connection between the device supplying the hue API commands and the access point, it can result in latencies of several seconds. Different access points can give quite different results and drop rates of this phenomenon. Suggested workaround to such wireless issues: Use a wired connection in case optimum performance is required.
+
+ZigBee Multi-Hop Network
+
+As all wireless communication, ZigBee transmissions signals are dependent on the environment, and can get weaker due to increased distance, reflections or obstructions. When two devices within a ZigBee network are not within reach of each other, intermediate nodes could relay the signal. This is called hopping and is arranged automatically. When hopping is applicable for the connection between the bridge and a light, the latency will increase and the throughput will decrease. To get optimal performance we suggest placing the bridge nearby or at least in the same room as the lights that need to be controlled.
+
+Group Commands
+
+The system also supports group commands via the hue API. This group command will be translated in a broadcast message on the ZigBee network. The ZigBee standard puts a limitation of the number of broadcast messages of around 1 per second to prevent possible overloading on the ZigBee network. Care should be taken to limit the number of group commands, as they will also limit the unicast commands. From an application one should balance the group and single light commands.
+
+Entertainment API
+
+The previous explanations were related to the REST API. Sometimes there are use cases such as syncing lights with entertainment content where you need to send fast updates to multiple lights for an extended period of time. In that case, the REST API should not be used, and instead the dedicated Hue Entertainment Streaming API should be used which is specifically designed for that purpose.
+
+Conclusion
+
+As a general guideline we always recommend to our developers to stay at roughly 10 commands per second to the /lights resource with a 100ms gap between each API call. For /groups commands you should keep to a maximum of 1 per second. It is however always recommended to take into consideration the above information and to of course stress test your app/system to find the optimal values for your application. For updating multiple lights at a high update rate for more than just a few seconds, the dedicated Entertainment Streaming API must be used instead of the REST API.
+
+Watch that Transition Time!
+We attend hackathons with our developer kits and have a chance to work with developers directly trying out hue for the first time. What we have found pretty consistent is that people find the hue API easy to use.
+
+But that doesn’t mean it’s easy for them to complete their application. Once developers start using hue they start find out a bit more about non-functional characteristics, like performance. There is a very simple component to this which people quite often fall over: transition time. Transition time is an attribute on light state. So when you set the light state there will be a transition time. However it is an optional attribute. If you don’t set it specifically, it will use the default. Transition time is set in hundred milliseconds increments. The default is 4, meaning 400 ms. So if you are changing the light state from red to blue it will do that over 400 milliseconds – by default. This is a pleasing transition for day to day use. However it is not what you need for a rapidly responsive app.
+
+In order to make the light change its state quickly, set the transition time to zero. Also note that the transition time attribute is not persistent, it will reset to 400 ms (4) unless you set it specifically each time you set the light state!
+
+Rules and Sensors
+Rules and sensors are great if they are created correctly and to minimize unnecessary resources being used. When you create or modify rules, ensure that the rules are as efficient as possible, and have the shortest possible execution time.
+Application Design Guidance contains additional documentation notes for hue that describe:
+
+Avoid and Remove Conflicting Rules
+
+Do not add multiple actions on the same accessory trigger if they have cancelling effects (e.g. one action triggers lights on, the other action triggers lights off). Avoid conflicting rules and remove duplicate rules that use the same accessory trigger.
+
+{
+        "name": "1",
+        "owner": ,
+        "created": ,
+        "lasttriggered": ,
+        "timestriggered": ,
+        "status": "enabled",
+        "conditions": [
+            {
+                "address": "/sensors//state/buttonevent",
+                "operator": "eq",
+                "value": "16"
+            }
+        ],
+        "actions": [
+            {
+                "address": "/groups/0/action",
+                "method": "PUT",
+                "body": {
+                    "scene": "E3"
+                }
+            },
+            {
+                "address": "/groups/0/action",
+                "method": "DELETE",
+                "body": {
+"scene": "E3"
+                }
+            }
+        ]
+}
+No loops
+Do not create loops! Loops cause the CLIP sensor to trigger a rule that changes the same CLIP sensor which triggers the same rule again. Just don’t do it! Hue Entertainment
+Hue Entertainment is an upgrade to the Hue system which makes it possible to play fast, synchronous light effects on Hue lights, e,g. to be able to synchronize it with games, movies and music.
+The first way to get started is to use the Hue Entertainment Development Kit (EDK). This takes away the complexity of connecting to a bridge and implementing the security protocol, and it also provides an effect rendering engine to make it easy to create light effects. Filling in the following form is required to get access to these tools which are available in source code: EDK Access Request. This is not necessary to use the Hue Entertainment API directly (see below).
+Please use the readme in the EDK repository to get started. Below are some additional guides for using the Hue EDK:
+Hue EDK Effect Creation
+EDK Connection Flow
+
+An alternative is to use the new Hue Entertainment API directly:
+Entertainment API Guide
+
+Other useful resources:
+
+Theory behind creating immersive light experiences – Light Effect Guide
+How does the underlying technology work – Entertainment Blog
+And two important notes:
+
+It is not allowed to use the the Hue API (including Hue EDK) to sync lights with encrypted video content.Tools and SDKs
+Below is a list of 3rd party libraries, tools and software
+ If you want to be added to this list, please contact us
+
+ 
+
+Universal SDK
+
+CloudRail by Licobo GmbH
+
+ 
+
+Android
+
+Weaver Lights by Weaver
+
+ 
+
+Arduino
+
+ArduinoHue by Ben Salinas
+
+ 
+
+Bash script
+
+danradom by Dan Radom
+
+lampe by André Klausnitzer
+
+ 
+
+Batch file
+
+hue-batch by Lanjelin
+
+ 
+
+C++
+
+libhue by mzanetti
+
+hueplusplus by Moritz Wirger
+
+ 
+
+C#
+
+Q42.HueApi (NuGet) by Q42
+
+Hue by cDima
+
+SharpHue by qJake
+
+ 
+
+Clojure
+
+Clhue
+
+ 
+
+Emulators
+
+Hue-Emulator by SteveyO
+
+ 
+
+Gaming
+
+Epic Game Lighting for Hue by carstena
+
+ 
+
+Go
+
+Go.Hue by Matt Ho
+
+GHue by Yvonnick Esnault
+
+GoHue by Collin Guarino
+
+ 
+
+Home Automation
+
+OpenNetHome. The NetHomeServer is an open source software/hardware project for home automation.
+
+ 
+
+IRC
+
+zenircbot-hue by Bryan Schlief. Service written in node.js for the zenircbot, making use of node-hue-api.
+
+ 
+
+Java
+
+Official Hue SDK for Android by Philips
+
+Jue by Q42
+
+HueControl by tachoknight
+
+Yet Another Hue API by Ville Saalo
+
+ 
+
+JavaScript
+
+Anugular Hue Service by Christian Jellinghaus
+
+Hue Console by Steven Victor
+
+Hue Hacking by Bryan Johnson
+
+huepi by Arnd Brugman
+
+jsHue by John Peloquin
+
+ 
+
+NodeJS
+
+huejay by Michael Squires
+
+node-hue-api by Peter Murray
+
+hue-module by Chris Anderson
+
+Hue Debugger UI by Silind Software
+
+ 
+
+Objective-C
+
+Official Hue SDK for iOS by Philips
+
+ 
+
+OS X
+
+hue Alfred Workflow by Ben Knight
+
+ 
+
+Pebble (Smartwatch)
+
+Pebble2Hue MKII by Harrie45
+
+ 
+
+Perl
+
+hue-perl by Alessandro Zummo
+
+ 
+
+PHP
+
+huephp by muesli
+
+Phue by sqmk
+
+php-hue-bindings by cowlby
+
+phpMyHue by Frederic Bardin
+
+AlphaHue by Adam Innes
+
+ 
+
+PostgreSQL
+
+hue multicorn postgresql fdw by Rick Otten
+
+ 
+
+Powershell
+
+PoSHue by Lewis Roberts
+
+ 
+
+Python
+
+beautifulhue by Allan Bunch
+
+hue-rgb–converter by benknight
+
+phue by Nathanaël Lécaudé
+
+pyhue by Alex Rodas
+
+Qhue by Quentin Stafford-Fraser
+
+huedump by JungleManSweep
+
+home-assistant by Paulus Schoutsen
+
+ 
+
+Racket
+
+Simple Hue Control by Bruce Steinberg
+
+ 
+
+Ruby
+
+Hue by Sam Soffes
+
+hue-lib by Birkir A. Barkarson
+
+hue-cli by Birkir A. Barkarson
+
+lights by Brady Turner
+
+RubyHue by Aaron Hurley
+
+ 
+
+Shell Scripts
+
+Hue-Shell by Josef Friedrich
+
+ 
+
+Software
+
+Albedo is a user-friendly hue app for Windows
+
+Ambieye is a Windows XP, Vista, 8, 10 application for download to control Philips Hue lights.
+
+Rocrail is an Open Source Project that can control a model train layout from one or more computers. It supports hue for simulating daylight and night for model railroad scenes.
+
+Win hue 2 is an application that allows a user to control their Philips Hue Lighting System from their Windows computer.
+
+ 
+
+Web
+
+Ambieye is local web based portal.
+
+Inamuragasaki Lights. Experience the lights and sounds of Inamuragasaki, a beautiful cape in Kamakura City.
+
+Octocolor. A nice little game made in a 24 hour game jam. Works in most browsers (not IE).
+
+I have saved your Bridge IP (192.168.178.59) and Username (1b-t-3QlLC4cRGwai9knsfWItpR5Q17iyMt6NwTj) into the application's configuration. 
+
+
+"success": {
+"username": "1b-t-3QlLC4cRGwai9knsfWItpR5Q17iyMt6NwTj",
+"clientkey": "7CCFADE242268D2BA9091FF2AF1DEA66"
+}

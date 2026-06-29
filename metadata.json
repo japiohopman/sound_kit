@@ -1,0 +1,6 @@
+{
+  "name": "Arcane Ambiance",
+  "description": "A D&D atmosphere toolkit that synchronizes magic spells and legendary environments with Philips Hue lighting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

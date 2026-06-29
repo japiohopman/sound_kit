@@ -1,0 +1,6 @@
+[
+  { "id": "1", "title": "Tavern Barkeep Greeting", "description": "Warm, slightly husky voice greeting the party.", "type": "voice", "priority": "medium", "status": "todo" },
+  { "id": "2", "title": "Arcane Portal Hum", "description": "Low-frequency pulsating energy sound for a portal.", "type": "ambient", "priority": "high", "status": "todo" },
+  { "id": "3", "title": "Sword Clang (Steel)", "description": "Sharp, metallic impact of a longsword on a shield.", "type": "sfx", "priority": "medium", "status": "completed" },
+  { "id": "4", "title": "Whispering Shadows", "description": "Eerie, unintelligible whispers for a haunted forest.", "type": "ambient", "priority": "low", "status": "todo" }
+]
